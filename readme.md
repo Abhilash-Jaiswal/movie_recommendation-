@@ -18,25 +18,29 @@ A full-stack web application that recommends movies based on content similarity 
 
 ## 📸 Project Screenshots
 
-_Add project screenshots here as you develop:_
-
 ### Homepage / Search View
 
-![Homepage Screenshot](./images/homepage.png)
+![Homepage Screenshot](./images/Screenshot_18-8-2026_113245_localhost.jpeg)
 
-<!-- Add screenshot of the main search interface -->
+Main search interface showing the movie search input and UI layout.
 
 ### Movie Details & Recommendations
 
-![Recommendations View](./images/recommendations.png)
+![Recommendations View](./images/Screenshot_18-8-2026_113259_localhost.jpeg)
 
-<!-- Add screenshot of movie details and recommendation results -->
+Movie details page with content-based and genre-based recommendations.
 
-### Mobile Responsive View
+### Recommendations Display
 
-![Mobile View](./images/mobile-view.png)
+![Additional Recommendations](./images/Screenshot_18-8-2026_11340_localhost.jpeg)
 
-<!-- Add screenshot of mobile responsive design -->
+Enhanced view of movie recommendation results.
+
+### Movie Selection & Details
+
+![Movie Details View](./images/Screenshot_18-8-2026_113413_localhost.jpeg)
+
+Detailed movie information and recommendation interface.
 
 ---
 
