@@ -1,5 +1,3 @@
-# stramlit code
-
 """
 Netflix-style Movie Recommendation System — Streamlit Frontend
 ================================================================
@@ -31,7 +29,13 @@ import streamlit as st
 # =========================================================
 # CONFIG
 # =========================================================
-API_BASE_URL = os.getenv("API_BASE_URL", "http://localhost:8000")
+# NOTE: previously this fell back to "http://localhost:8000" when the
+# API_BASE_URL env var wasn't set, which breaks on any deployment (e.g.
+# Streamlit Community Cloud) where that env var isn't configured. The
+# fallback now points at the actual hosted backend so the app works
+# out of the box; set API_BASE_URL as an env var to override it locally
+# or point at a different environment.
+API_BASE_URL = os.getenv("API_BASE_URL", "https://movie-rec-466x.onrender.com")
 REQUEST_TIMEOUT = 20
 
 st.set_page_config(

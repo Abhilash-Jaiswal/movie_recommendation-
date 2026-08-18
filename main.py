@@ -1,4 +1,3 @@
-import asyncio
 import os
 import pickle
 from typing import Optional, List, Dict, Any, Tuple
@@ -11,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from dotenv import load_dotenv
 
+
 # =========================
 # ENV
 # =========================
@@ -21,7 +21,9 @@ TMDB_BASE = "https://api.themoviedb.org/3"
 TMDB_IMG_500 = "https://image.tmdb.org/t/p/w500"
 
 if not TMDB_API_KEY:
+    # Don't crash import-time in production if you prefer; but for you better fail early:
     raise RuntimeError("TMDB_API_KEY missing. Put it in .env as TMDB_API_KEY=xxxx")
+
 
 # =========================
 # FASTAPI APP
@@ -36,25 +38,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# =========================
-# HTTP CLIENT & SEMAPHORE
-# =========================
-HTTP_CLIENT: Optional[httpx.AsyncClient] = None
-TMDB_SEMAPHORE = asyncio.Semaphore(4)
-DEFAULT_HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-    "Accept": "application/json",
-}
-
-def get_client() -> httpx.AsyncClient:
-    global HTTP_CLIENT
-    if HTTP_CLIENT is None or HTTP_CLIENT.is_closed:
-        HTTP_CLIENT = httpx.AsyncClient(
-            headers=DEFAULT_HEADERS,
-            timeout=15.0,
-            limits=httpx.Limits(max_keepalive_connections=20, max_connections=50),
-        )
-    return HTTP_CLIENT
 
 # =========================
 # PICKLE GLOBALS
@@ -122,29 +105,30 @@ def make_img_url(path: Optional[str]) -> Optional[str]:
 
 
 async def tmdb_get(path: str, params: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Safe TMDB GET:
+    - Network errors -> 502
+    - TMDB API errors -> 502 with detail
+    """
     q = dict(params)
     q["api_key"] = TMDB_API_KEY
-    client = get_client()
 
-    last_exc: Optional[Exception] = None
-    for attempt in range(3):
-        try:
-            async with TMDB_SEMAPHORE:
-                r = await client.get(f"{TMDB_BASE}{path}", params=q)
-            if r.status_code == 200:
-                return r.json()
-            elif r.status_code in (404, 400):
-                raise HTTPException(status_code=r.status_code, detail=f"TMDB {r.status_code}: {r.text}")
-        except HTTPException:
-            raise
-        except Exception as e:
-            last_exc = e
-            await asyncio.sleep(0.2 * (attempt + 1))
+    try:
+        async with httpx.AsyncClient(timeout=20) as client:
+            r = await client.get(f"{TMDB_BASE}{path}", params=q)
+    except httpx.RequestError as e:
+        raise HTTPException(
+            status_code=502,
+            detail=f"TMDB request error: {type(e).__name__} | {repr(e)}",
+        )
 
-    raise HTTPException(
-        status_code=502,
-        detail=f"TMDB request error after retries: {type(last_exc).__name__} | {repr(last_exc)}",
-    )
+    if r.status_code != 200:
+        raise HTTPException(
+            status_code=502, detail=f"TMDB error {r.status_code}: {r.text}"
+        )
+
+    return r.json()
+
 
 async def tmdb_cards_from_results(
     results: List[dict], limit: int = 20
@@ -161,7 +145,6 @@ async def tmdb_cards_from_results(
             )
         )
     return out
-
 
 
 async def tmdb_movie_details(movie_id: int) -> TMDBMovieDetails:
@@ -463,15 +446,9 @@ async def search_bundle(
         except Exception:
             recs = []
 
-    async def resolve_rec(title: str, score: float) -> TFIDFRecItem:
+    for title, score in recs:
         card = await attach_tmdb_card_by_title(title)
-        return TFIDFRecItem(title=title, score=score, tmdb=card)
-
-    if recs:
-        tfidf_items = list(await asyncio.gather(*[resolve_rec(t, s) for t, s in recs]))
-    else:
-        tfidf_items = []
-
+        tfidf_items.append(TFIDFRecItem(title=title, score=score, tmdb=card))
 
     # 2) Genre recommendations (TMDB discover by first genre)
     genre_recs: List[TMDBMovieCard] = []
